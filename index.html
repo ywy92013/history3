@@ -1,0 +1,414 @@
+﻿<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二戰風雲：歷史深度遊 (終極連線版)</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --accent: #e74c3c;
+            --success: #27ae60;
+            --warning: #f1c40f;
+            --bg: #ecf0f1;
+            --text: #333;
+            --white: #fff;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        #app { background: var(--white); max-width: 800px; width: 100%; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); padding: 30px; position: relative; overflow: hidden; }
+        h1, h2, h3 { color: var(--primary); margin-top: 0; }
+        .hidden { display: none !important; }
+        
+        /* 按鈕與輸入框 */
+        input[type="text"] { width: 100%; padding: 12px; font-size: 18px; border: 2px solid #bdc3c7; border-radius: 8px; margin-bottom: 20px; text-align: center; }
+        button { background-color: var(--primary); color: var(--white); border: none; padding: 12px 24px; font-size: 18px; border-radius: 8px; cursor: pointer; transition: 0.2s; width: 100%; font-weight: bold; }
+        button:hover { background-color: var(--secondary); transform: translateY(-2px); }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; transform: none; }
+
+        /* 遊戲介面 */
+        .header-stats { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; background: var(--bg); padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .timer-bar-container { width: 100%; height: 10px; background: #ddd; border-radius: 5px; margin-bottom: 20px; overflow: hidden; }
+        #timer-bar { height: 100%; background: var(--success); width: 100%; transition: width 0.1s linear, background 0.3s; }
+        
+        /* 選項按鈕 */
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        @media (max-width: 600px) { .options-grid { grid-template-columns: 1fr; } }
+        .option-btn { background-color: var(--white); color: var(--primary); border: 2px solid var(--primary); min-height: 60px; font-size: 16px; }
+        .option-btn:hover:not(:disabled) { background-color: var(--primary); color: var(--white); }
+        .option-btn.correct { background-color: var(--success) !important; border-color: var(--success) !important; color: var(--white) !important; }
+        .option-btn.wrong { background-color: var(--accent) !important; border-color: var(--accent) !important; color: var(--white) !important; }
+
+        /* 解釋框 */
+        #explanation-box { margin-top: 20px; padding: 20px; border-radius: 8px; font-size: 16px; line-height: 1.6; animation: fadeIn 0.5s; }
+        .exp-correct { background-color: #d5f5e3; border-left: 6px solid var(--success); }
+        .exp-wrong { background-color: #fadbd8; border-left: 6px solid var(--accent); }
+        .exp-timeout { background-color: #fcf3cf; border-left: 6px solid var(--warning); }
+
+        /* 結算畫面與頒獎台 */
+        .podium { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 30px 0; height: 150px; }
+        .podium-place { display: flex; flex-direction: column; align-items: center; width: 100px; }
+        .podium-bar { width: 100%; background: var(--primary); color: white; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 10px; border-top-left-radius: 8px; border-top-right-radius: 8px; font-weight: bold; font-size: 24px; }
+        .place-1 .podium-bar { height: 120px; background: #f1c40f; color: #333; }
+        .place-2 .podium-bar { height: 90px; background: #bdc3c7; color: #333; }
+        .place-3 .podium-bar { height: 60px; background: #cd7f32; }
+        .podium-name { font-weight: bold; margin-bottom: 5px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+
+        /* AI 報告 */
+        .ai-report { background: #f8f9fa; border: 2px solid #e9ecef; border-radius: 12px; padding: 20px; margin-top: 30px; text-align: left; }
+        .ai-report h3 { border-bottom: 2px solid var(--primary); padding-bottom: 10px; }
+        .stat-row { display: flex; justify-content: space-between; margin: 10px 0; font-size: 16px; }
+        .progress-bar { width: 100%; height: 8px; background: #ddd; border-radius: 4px; margin-top: 5px; }
+        .progress-fill { height: 100%; background: var(--primary); border-radius: 4px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .leaderboard-list { max-height: 200px; overflow-y: auto; text-align: left; margin-top: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .lb-item { display: flex; justify-content: space-between; padding: 10px 15px; border-bottom: 1px solid #eee; }
+        .lb-item:nth-child(even) { background: #f9f9f9; }
+        .lb-item.is-me { background: #d6eaf8; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="lobby-screen">
+        <h1 style="text-align: center; font-size: 32px;">⚔️ 二戰風雲</h1>
+        <p style="text-align: center; color: #7f8c8d;">高階歷史情報戰 - 支援40人連線模擬</p>
+        <hr style="margin: 30px 0; border: 1px solid #eee;">
+        <h3 style="text-align: center;">請輸入指揮官代號以加入戰局：</h3>
+        <input type="text" id="player-name" placeholder="例如：閃電戰神" maxlength="12">
+        <button onclick="startGame()">部署完畢，開始作戰</button>
+        <p style="text-align: center; font-size: 14px; margin-top: 15px; color: #27ae60;">連線狀態：🟢 已連線 (1/40)</p>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div class="header-stats">
+            <span id="display-name">指揮官</span>
+            <span>題目: <span id="q-counter">1/20</span></span>
+            <span style="color: var(--accent);">總分: <span id="score">0</span></span>
+        </div>
+        
+        <div class="timer-bar-container">
+            <div id="timer-bar"></div>
+        </div>
+
+        <h2 id="question-text" style="min-height: 60px;">題目載入中...</h2>
+        
+        <div id="options-container" class="options-grid"></div>
+
+        <div id="explanation-box" class="hidden">
+            <h3 id="exp-title"></h3>
+            <p id="exp-content"></p>
+            <div style="text-align: right; margin-top: 15px;">
+                <button id="next-btn" onclick="nextQuestion()" style="width: auto;">同步下一題 ➔</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden" style="text-align: center;">
+        <h1>戰局結束</h1>
+        <h2 id="final-rank-title" style="color: var(--accent);"></h2>
+        <p>您的總得分：<strong id="final-score" style="font-size: 24px;">0</strong> 分</p>
+        
+        <div class="podium" id="podium-container"></div>
+
+        <div class="ai-report">
+            <h3>🤖 AI 戰地情報分析報告</h3>
+            <p id="ai-feedback" style="font-weight: bold; color: var(--secondary);"></p>
+            
+            <h4 style="margin-bottom: 5px;">📊 綜合戰力</h4>
+            <div class="stat-row"><span>情報命中率 (準確度):</span> <span id="accuracy-text">0%</span></div>
+            <div class="progress-bar"><div id="accuracy-bar" class="progress-fill"></div></div>
+            
+            <div class="stat-row" style="margin-top: 15px;"><span>平均決策速度:</span> <span id="speed-text">0 秒</span></div>
+            
+            <h4 style="margin-top: 20px; margin-bottom: 5px;">🧠 戰區知識掌握度</h4>
+            <div id="category-stats"></div>
+        </div>
+
+        <h3 style="margin-top: 30px; text-align: left;">🏆 最終排行榜</h3>
+        <div class="leaderboard-list" id="lb-list"></div>
+
+        <button onclick="location.reload()" style="margin-top: 30px;">重新進行模擬戰</button>
+    </div>
+</div>
+
+<script>
+    // 完整 20 題庫 (包含修改後的最終版本)
+    const questions = [
+        { q: "一戰後（1919年），德國成立了甚麼政權？", opts: ["納粹德國", "威瑪共和國", "德意志帝國", "聯邦德國"], ans: 1, exp: "一戰德國投降後，威廉二世退位，德國於1919年成立了「威瑪共和國」。", cat: "戰前背景" },
+        { q: "1920年代初，德國面臨嚴重的經濟危機。當時民眾即使手持大量紙幣也等同廢紙（甚至拿來當玩具），這種現象稱為？", opts: ["經濟大蕭條", "貿易逆差", "惡性通脹", "貨幣緊縮"], ans: 2, exp: "威瑪政府大量印鈔導致馬克大幅貶值，形成「惡性通脹」(Hyperinflation)。", cat: "戰前背景" },
+        { q: "威瑪共和國未能解決戰後的通脹與經濟問題，令德國人民極度不滿，最終造就了誰的興起？", opts: ["墨索里尼", "羅斯福", "邱吉爾", "希特拉"], ans: 3, exp: "經濟崩潰和條約屈辱令德國人渴望強勢領袖，造就了希特拉與納粹黨的奪權。", cat: "戰前背景" },
+        { q: "1930年代，英、法兩國面對德國的擴張，採取了甚麼政策以求避免戰爭？", opts: ["綏靖政策", "結盟政策", "門戶開放", "焦土政策"], ans: 0, exp: "英法因一戰創傷不願再戰，故採取「綏靖政策」(Appeasement Policy) 步步退讓。", cat: "戰前背景" },
+        { q: "第二次世界大戰在歐洲爆發的導火線，是1939年9月德國採用「閃擊戰」入侵哪一個國家？", opts: ["蘇聯", "法國", "波蘭", "英國"], ans: 2, exp: "1939年9月1日德國入侵波蘭，英法隨後對德宣戰，二戰正式爆發。", cat: "歐洲戰場" },
+        { q: "哪一個國家與德國組成「軸心國」陣營，並在亞洲及太平洋地區發動廣泛侵略？", opts: ["意大利", "蘇聯", "日本", "中國"], ans: 2, exp: "日本與德、意組成軸心國，並在亞洲及太平洋大舉侵略。", cat: "亞洲戰場及戰後" },
+        { q: "1941年底，甚麼事件促使美國放棄孤立主義，正式對軸心國宣戰並加入二戰？", opts: ["德國潛艇攻擊", "日本偷襲珍珠港", "德國入侵蘇聯", "法國淪陷"], ans: 1, exp: "1941年12月7日日本偷襲珍珠港，美國隨即參戰，太平洋戰爭爆發。", cat: "亞洲戰場及戰後" },
+        { q: "1944年6月6日，同盟國軍隊成功在哪裡登陸，成功開闢歐洲第二戰場並解放法國？", opts: ["諾曼第", "西西里島", "敦克爾克", "柏林"], ans: 0, exp: "盟軍在法國「諾曼第」(Normandy) 成功登陸，迫使德軍陷入兩線作戰。", cat: "歐洲戰場" },
+        { q: "根據大戰結束的時序，哪一個軸心國成員最先宣佈投降，隨後才發生諾曼第登陸及歐洲戰事結束？", opts: ["日本", "德國", "意大利", "蘇聯"], ans: 2, exp: "意大利是最早崩潰並投降的軸心國成員，隨後盟軍才發動諾曼第登陸。", cat: "歐洲戰場" },
+        { q: "當一個國家的貨幣流通數量持續增加時，會導致甚麼直接的經濟後果？", opts: ["貨幣升值", "貨幣貶值，購買力下跌", "物價下降", "經濟繁榮"], ans: 1, exp: "貨幣流通量增加會令貨幣貶值、購買力下跌，物價變相上升，形成通脹。", cat: "戰前背景" },
+        { q: "第一次世界大戰後，德國威瑪政府為何要發行大量鈔票，最終卻不幸將國家推向失控的「惡性通脹」？", opts: ["擴充軍隊", "資助納粹黨", "應對經濟危機及支付賠款", "推動免費教育"], ans: 2, exp: "為了應對沉重的經濟壓力及《凡爾賽條約》巨額賠款，政府大量印鈔導致惡性通脹。", cat: "戰前背景" },
+        { q: "為了迫使日本盡快投降，美國在1945年8月對日本哪兩個城市投下了原子彈？", opts: ["東京、大阪", "廣島、長崎", "京都、橫濱", "廣島、東京"], ans: 1, exp: "美國於廣島及長崎投下原子彈，造成毀滅性破壞。", cat: "亞洲戰場及戰後" },
+        { q: "原子彈是一種極具破壞力的核武器。當它爆發時，強大的熱力與氣流會在天空中形成甚麼標誌性的景象？", opts: ["漏斗雲", "蘑菇雲", "卷層雲", "輻射黑雲"], ans: 1, exp: "核武器爆炸時強大的熱力與氣流會形成標誌性的「蘑菇雲」(Mushroom cloud)。", cat: "亞洲戰場及戰後" },
+        { q: "日本在哪一天正式宣佈無條件投降（日本投降日），標誌著第二次世界大戰全面結束？", opts: ["1945年5月8日", "1945年8月15日", "1945年9月2日", "1946年1月1日"], ans: 1, exp: "日本天皇於1945年8月15日宣佈無條件投降，二戰全面結束。", cat: "亞洲戰場及戰後" },
+        { q: "隨着日本投降，香港結束了三年零八個月的日佔時期。這段歷史事件在香港被稱為甚麼？", opts: ["香港回歸", "香港重光", "衛港保衛戰", "港督復任"], ans: 1, exp: "1945年8月底英國恢復對香港的統治，歷史上稱為「香港重光」。", cat: "亞洲戰場及戰後" },
+        { q: "戰後（1946年）召開了甚麼會議來議決戰敗國的處置問題？", opts: ["雅爾達會議", "巴黎和會", "華盛頓會議", "波茨坦會議"], ans: 1, exp: "1946年召開了「巴黎和會」來草擬對戰敗國的和平條約。", cat: "亞洲戰場及戰後" },
+        { q: "二戰後，德國及其首都柏林面臨甚麼命運？", opts: ["由聯合國管治", "被法國吞併", "立刻分裂為兩國", "被同盟國分成四個佔領區"], ans: 3, exp: "戰後德國及柏林被美、英、法、蘇劃分為四個佔領區管治。", cat: "歐洲戰場" },
+        { q: "1919年成立的德國「威瑪共和國」之所以大失民心，其中一個主因是因為它接納了哪一條極苛刻的條約？", opts: ["《慕尼黑協定》", "《德蘇條約》", "《凡爾賽條約》", "《波茨坦公告》"], ans: 2, exp: "威瑪共和國大失民心主因是接納極苛刻的《凡爾賽條約》及未能解決通脹。", cat: "戰前背景" },
+        { q: "下列哪一個不是二戰中的「同盟國」主要成員？", opts: ["英國", "蘇聯", "意大利", "美國"], ans: 2, exp: "意大利屬於發動侵略的「軸心國」陣營。美英蘇均是同盟國。", cat: "歐洲戰場" },
+        { q: "戰後為了維持國際和平與安全，成立了甚麼國際組織取代失效的國際聯盟？", opts: ["北約 (NATO)", "聯合國 (UN)", "歐盟 (EU)", "華沙公約"], ans: 1, exp: "汲取二戰教訓，國際社會於1945年成立了「聯合國」(United Nations)。", cat: "亞洲戰場及戰後" }
+    ];
+
+    // 遊戲狀態變數
+    let currentQ = 0;
+    let score = 0;
+    let playerName = "";
+    let timeLeft = 20;
+    let timerInterval;
+    let answered = false;
+    
+    // AI 報告統計資料
+    let stats = {
+        correctAnswers: 0,
+        totalResponseTime: 0,
+        categories: {
+            "戰前背景": { total: 0, correct: 0 },
+            "歐洲戰場": { total: 0, correct: 0 },
+            "亞洲戰場及戰後": { total: 0, correct: 0 }
+        }
+    };
+
+    // 初始化分類統計總數
+    questions.forEach(q => stats.categories[q.cat].total++);
+
+    function startGame() {
+        const input = document.getElementById('player-name').value.trim();
+        if(!input) { alert("請先輸入指揮官代號！"); return; }
+        playerName = input;
+        document.getElementById('display-name').innerText = playerName;
+        document.getElementById('lobby-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        answered = false;
+        timeLeft = 20;
+        document.getElementById('q-counter').innerText = `${currentQ + 1} / ${questions.length}`;
+        document.getElementById('explanation-box').classList.add('hidden');
+        document.getElementById('options-container').innerHTML = '';
+        
+        const qData = questions[currentQ];
+        document.getElementById('question-text').innerText = qData.q;
+
+        qData.opts.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => selectAnswer(index, btn);
+            document.getElementById('options-container').appendChild(btn);
+        });
+
+        startTimer();
+    }
+
+    function startTimer() {
+        const timerBar = document.getElementById('timer-bar');
+        timerBar.style.width = '100%';
+        timerBar.style.backgroundColor = 'var(--success)';
+        
+        timerInterval = setInterval(() => {
+            timeLeft -= 0.1;
+            let percent = (timeLeft / 20) * 100;
+            timerBar.style.width = `${percent}%`;
+            
+            if (timeLeft <= 5) timerBar.style.backgroundColor = 'var(--accent)';
+            else if (timeLeft <= 10) timerBar.style.backgroundColor = 'var(--warning)';
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                if(!answered) handleTimeout();
+            }
+        }, 100);
+    }
+
+    function selectAnswer(selectedIndex, btnElement) {
+        if(answered) return;
+        answered = true;
+        clearInterval(timerInterval);
+        
+        let responseTime = 20 - timeLeft;
+        stats.totalResponseTime += responseTime;
+
+        const buttons = document.querySelectorAll('.option-btn');
+        buttons.forEach(b => b.disabled = true);
+        
+        const qData = questions[currentQ];
+        const expBox = document.getElementById('explanation-box');
+        expBox.className = ''; // reset
+
+        if (selectedIndex === qData.ans) {
+            btnElement.classList.add('correct');
+            // 計分：基礎分 1000 + 速度加分 (最多500)
+            let speedBonus = Math.floor((timeLeft / 20) * 500);
+            let earned = 1000 + speedBonus;
+            score += earned;
+            
+            stats.correctAnswers++;
+            stats.categories[qData.cat].correct++;
+            
+            expBox.classList.add('exp-correct');
+            document.getElementById('exp-title').innerText = `✅ 情報正確！ (+${earned} 分)`;
+        } else {
+            btnElement.classList.add('wrong');
+            buttons[qData.ans].classList.add('correct'); // Highlight correct
+            expBox.classList.add('exp-wrong');
+            document.getElementById('exp-title').innerText = "❌ 判斷失誤！ (+0 分)";
+        }
+
+        document.getElementById('score').innerText = score;
+        document.getElementById('exp-content').innerText = qData.exp;
+        
+        if(currentQ === questions.length - 1) {
+            document.getElementById('next-btn').innerText = "查看終極戰果 ➔";
+        }
+    }
+
+    function handleTimeout() {
+        answered = true;
+        stats.totalResponseTime += 20;
+        const buttons = document.querySelectorAll('.option-btn');
+        buttons.forEach(b => b.disabled = true);
+        
+        const qData = questions[currentQ];
+        buttons[qData.ans].classList.add('correct');
+        
+        const expBox = document.getElementById('explanation-box');
+        expBox.className = 'exp-timeout';
+        document.getElementById('exp-title').innerText = "⏰ 決策超時！ (+0 分)";
+        document.getElementById('exp-content').innerText = qData.exp;
+    }
+
+    function nextQuestion() {
+        if (currentQ < questions.length - 1) {
+            currentQ++;
+            loadQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+
+        // 計算評級
+        let accuracyRate = (stats.correctAnswers / questions.length) * 100;
+        let rankText = "";
+        if (accuracyRate >= 90) rankText = "🎖️ 五星盟軍統帥 (S級)";
+        else if (accuracyRate >= 70) rankText = "⚔️ 前線精銳指揮官 (A級)";
+        else if (accuracyRate >= 50) rankText = "🔰 戰地新兵 (B級)";
+        else rankText = "📻 迷路補給兵 (C級)";
+        
+        document.getElementById('final-rank-title').innerText = rankText;
+
+        // 生成 AI 報告
+        generateAIReport(accuracyRate);
+        
+        // 生成假多人排行榜 (包含玩家自己)
+        generateLeaderboard();
+    }
+
+    function generateAIReport(accRate) {
+        document.getElementById('accuracy-text').innerText = `${stats.correctAnswers} / ${questions.length} (${Math.round(accRate)}%)`;
+        document.getElementById('accuracy-bar').style.width = `${accRate}%`;
+        
+        let avgTime = (stats.totalResponseTime / questions.length).toFixed(1);
+        document.getElementById('speed-text').innerText = `${avgTime} 秒/題`;
+
+        // 分類統計 HTML
+        let catHtml = "";
+        let weakestCat = { name: "", rate: 100 };
+        
+        for (let cat in stats.categories) {
+            let data = stats.categories[cat];
+            let rate = Math.round((data.correct / data.total) * 100);
+            if(rate < weakestCat.rate) { weakestCat = { name: cat, rate: rate }; }
+            
+            catHtml += `
+                <div class="stat-row" style="font-size: 14px;">
+                    <span>${cat}:</span> <span>${data.correct}/${data.total}</span>
+                </div>
+                <div class="progress-bar"><div class="progress-fill" style="width: ${rate}%; background: ${rate<60 ? 'var(--accent)' : 'var(--primary)'}"></div></div>
+            `;
+        }
+        document.getElementById('category-stats').innerHTML = catHtml;
+
+        // AI 評語邏輯
+        let feedback = "";
+        if (accRate >= 90 && avgTime < 8) {
+            feedback = "「指揮官，您的歷史直覺完美無瑕！不僅決策神速，情報準確率極高，足以左右二戰戰局。」";
+        } else if (accRate >= 90) {
+            feedback = "「深思熟慮的戰略家！雖然決策時間稍長，但情報分析100%準確，是不折不扣的穩健派。」";
+        } else if (weakestCat.rate < 60) {
+            feedback = `「表現尚可，但AI偵測到您對『${weakestCat.name}』的情報掌握不足（準確率僅 ${weakestCat.rate}%）。建議課後重點重溫相關教材！」`;
+        } else {
+            feedback = "「中規中矩的表現。各項歷史戰役都有基本概念，但若要提升軍銜，還需加深對歷史因果關係的記憶。」";
+        }
+        document.getElementById('ai-feedback').innerText = feedback;
+    }
+
+    function generateLeaderboard() {
+        // 模擬伺服器其他玩家資料
+        let players = [
+            { name: "邱吉爾傳人", score: 28450 },
+            { name: "歷史小神童", score: 26100 },
+            { name: "閃電戰大師", score: 19500 },
+            { name: "路人甲", score: 12000 },
+            { name: "迷路的新兵", score: 8500 },
+            { name: playerName, score: score } // 加入玩家自己
+        ];
+        
+        // 排序
+        players.sort((a, b) => b.score - a.score);
+
+        // 建立頒獎台 (Top 3)
+        const podiumData = [players[1], players[0], players[2]]; // 順序: 2, 1, 3
+        const podiumClasses = ['place-2', 'place-1', 'place-3'];
+        const podiumLabels = ['2', '1', '3'];
+        
+        let podiumHtml = "";
+        for(let i=0; i<3; i++) {
+            if(podiumData[i]) {
+                let p = podiumData[i];
+                let isMe = p.name === playerName ? "⭐️ " : "";
+                podiumHtml += `
+                    <div class="podium-place ${podiumClasses[i]}">
+                        <div class="podium-name" style="${p.name === playerName ? 'color: var(--accent);' : ''}">${isMe}${p.name}</div>
+                        <div class="podium-bar">${podiumLabels[i]}</div>
+                    </div>
+                `;
+            }
+        }
+        document.getElementById('podium-container').innerHTML = podiumHtml;
+
+        // 建立列表
+        let listHtml = "";
+        players.forEach((p, index) => {
+            let isMeClass = p.name === playerName ? "is-me" : "";
+            let rankIcon = index === 0 ? "🥇" : (index === 1 ? "🥈" : (index === 2 ? "🥉" : `${index+1}.`));
+            listHtml += `
+                <div class="lb-item ${isMeClass}">
+                    <span>${rankIcon} ${p.name} ${p.name === playerName ? '(你)' : ''}</span>
+                    <span>${p.score} 分</span>
+                </div>
+            `;
+        });
+        document.getElementById('lb-list').innerHTML = listHtml;
+    }
+</script>
+
+</body>
+</html>
